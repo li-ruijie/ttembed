@@ -92,6 +92,7 @@ jobs:
         with:
           name: ttembed-linux-${{ matrix.suffix }}
           path: |
+          retention-days: 1
             ttembed-linux-${{ matrix.suffix }}
             ttembed-linux-${{ matrix.suffix }}-static
             ttembed_*_${{ matrix.arch }}.deb
@@ -114,6 +115,7 @@ jobs:
         with:
           name: ttembed-windows-x64
           path: |
+          retention-days: 1
             ttembed-windows-x64.exe
             ttembed-windows-x64-static.exe
 
