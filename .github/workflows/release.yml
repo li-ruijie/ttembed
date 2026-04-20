@@ -132,23 +132,22 @@ jobs:
       - uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
           files: artifacts/*
-      - name: Update APT repository
+      - name: Push .debs to APT repository
         env:
           GH_TOKEN: ${{ secrets.APT_DISPATCH_TOKEN }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
-          REPO="https://github.com/${{ github.repository }}/releases/download/${TAG}"
-          gh api repos/li-ruijie/apt/dispatches -X POST --input - <<EOF
-          {
-            "event_type": "add-debs",
-            "client_payload": {
-              "debs": [
-                "${REPO}/ttembed_${VER}_amd64.deb",
-                "${REPO}/ttembed_${VER}_arm64.deb",
-                "${REPO}/ttembed-static_${VER}_amd64.deb",
-                "${REPO}/ttembed-static_${VER}_arm64.deb"
-              ]
-            }
-          }
-          EOF
+          VER="${GITHUB_REF_NAME#v}"
+          git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/li-ruijie/apt.git" \
+            /tmp/apt-repo
+          cd /tmp/apt-repo
+          git config user.email "1547237+li-ruijie@users.noreply.github.com"
+          git config user.name "ttembed-release"
+          mkdir -p incoming
+          cp "${GITHUB_WORKSPACE}/artifacts/"*.deb incoming/
+          git add incoming/
+          git commit -m "Add ttembed ${VER} debs"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin main && break
+            sleep 5
+          done
