@@ -91,8 +91,8 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ttembed-linux-${{ matrix.suffix }}
-          path: |
           retention-days: 1
+          path: |
             ttembed-linux-${{ matrix.suffix }}
             ttembed-linux-${{ matrix.suffix }}-static
             ttembed_*_${{ matrix.arch }}.deb
@@ -114,8 +114,8 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ttembed-windows-x64
-          path: |
           retention-days: 1
+          path: |
             ttembed-windows-x64.exe
             ttembed-windows-x64-static.exe
 
