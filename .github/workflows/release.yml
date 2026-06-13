@@ -32,7 +32,7 @@ jobs:
             suffix: arm64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
       - name: Build dynamic binary
         run: rm -f ttembed && make
       - name: Strip dynamic binary
@@ -102,7 +102,7 @@ jobs:
     needs: check-release
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
       - name: Build dynamic binary
         run: gcc -O2 -o ttembed-windows-x64.exe ttembed.c
       - name: Strip dynamic binary
