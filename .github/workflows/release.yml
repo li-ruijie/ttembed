@@ -149,7 +149,8 @@ jobs:
           git config user.name "ttembed-release"
           mkdir -p incoming
           cp "${GITHUB_WORKSPACE}/artifacts/"*.deb incoming/
-          git add incoming/
+          # The apt repo gitignores incoming/*.deb, so these need forcing in.
+          git add -f incoming/
           git commit -m "Add ttembed ${VER} debs"
           for i in 1 2 3; do
             git pull --rebase origin main && git push origin main && break
