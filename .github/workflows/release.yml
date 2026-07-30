@@ -58,7 +58,7 @@ jobs:
           Section: utils
           Priority: optional
           EOF
-          dpkg-deb --build "$PKG" "ttembed_${VERSION}_${{ matrix.arch }}.deb"
+          dpkg-deb --root-owner-group --build "$PKG" "ttembed_${VERSION}_${{ matrix.arch }}.deb"
       - name: Rename dynamic binary
         run: mv ttembed ttembed-linux-${{ matrix.suffix }}
       - name: Build static binary
@@ -85,7 +85,7 @@ jobs:
           Section: utils
           Priority: optional
           EOF
-          dpkg-deb --build "$PKG" "ttembed-static_${VERSION}_${{ matrix.arch }}.deb"
+          dpkg-deb --root-owner-group --build "$PKG" "ttembed-static_${VERSION}_${{ matrix.arch }}.deb"
       - name: Rename static binary
         run: mv ttembed ttembed-linux-${{ matrix.suffix }}-static
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
