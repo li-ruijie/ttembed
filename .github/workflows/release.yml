@@ -141,8 +141,16 @@ jobs:
           GH_TOKEN: ${{ secrets.APT_DISPATCH_TOKEN }}
         run: |
           VER="${GITHUB_REF_NAME#v}"
+          # `echo "$token" | gh secret set` stores a trailing newline, which
+          # makes git reject the URL as malformed. Strip any stray whitespace
+          # rather than depending on how the secret was set.
+          TOKEN=$(printf '%s' "$GH_TOKEN" | tr -d '[:space:]')
+          if [ -z "$TOKEN" ]; then
+            echo "::error::APT_DISPATCH_TOKEN is empty"
+            exit 1
+          fi
           git clone --depth 1 \
-            "https://x-access-token:${GH_TOKEN}@github.com/li-ruijie/apt.git" \
+            "https://x-access-token:${TOKEN}@github.com/li-ruijie/apt.git" \
             /tmp/apt-repo
           cd /tmp/apt-repo
           git config user.email "1547237+li-ruijie@users.noreply.github.com"
