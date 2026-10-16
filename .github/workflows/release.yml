@@ -90,7 +90,7 @@ jobs:
           dpkg-deb --root-owner-group --build "$PKG" "ttembed-static_${VERSION}_${{ matrix.arch }}.deb"
       - name: Rename static binary
         run: mv ttembed ttembed-linux-${{ matrix.suffix }}-static
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ttembed-linux-${{ matrix.suffix }}
           retention-days: 1
@@ -115,7 +115,7 @@ jobs:
         run: gcc -O2 -static -o ttembed-windows-x64-static.exe ttembed.c
       - name: Strip static binary
         run: strip --strip-all ttembed-windows-x64-static.exe
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ttembed-windows-x64
           retention-days: 1
