@@ -38,9 +38,10 @@ fstype=\fIXXXX\fR \fIfilename\fR
 .RE
 .SH EXIT STATUS
 .B ttembed
-always returns 0.
+returns 0 when every file was processed,
+and 1 when any file could not be processed or the arguments are invalid.
 Errors for individual files are reported to standard error
-but do not affect processing of remaining files.
+but do not stop processing of the remaining files.
 .SH EXAMPLES
 Remove restrictions from a single font:
 .PP

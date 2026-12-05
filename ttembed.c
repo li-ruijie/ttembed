@@ -47,7 +47,8 @@ int readbe16(FILE *f, uint16_t *out)
     return 0;
 }
 
-void fstype0(char *filename, int dry_run)
+/* Returns 0 on success and -1 after reporting an error. */
+int fstype0(char *filename, int dry_run)
 {
     FILE *inways;
     if ((inways = fopen(filename, dry_run ? "rb" : "rb+"))) {
@@ -61,7 +62,7 @@ void fstype0(char *filename, int dry_run)
         if (ftype != 0x00010000 && ftype != 0x4f54544f) {
             fprintf(stderr, "%s: Not TTF/OTF\n", filename);
             fclose(inways);
-            return;
+            return -1;
         }
         if (readbe16(inways, &numTables)) goto funk;
         if (fseek(inways, 12, SEEK_SET)) goto funk;
@@ -101,7 +102,7 @@ void fstype0(char *filename, int dry_run)
                     }
                 }
                 fclose(inways);
-                return;
+                return 0;
             }
             for (x=12;x--;) if (EOF == getc(inways)) goto funk;
         }
@@ -110,16 +111,16 @@ void fstype0(char *filename, int dry_run)
     } else {
         perror(filename);
     }
-    return;
+    return -1;
 funk:
     fprintf(stderr, "%s: Malformed TTF\n", filename);
     fclose(inways);
-    return;
+    return -1;
 }
 
 int main (int argc, char *argv[])
 {
-    int dry_run = 0, i;
+    int dry_run = 0, failed = 0, i;
 
     for (i = 1; i < argc && argv[i][0] == '-'; i++) {
         if (argv[i][1] == 'n' && argv[i][2] == '\0')
@@ -144,7 +145,8 @@ int main (int argc, char *argv[])
     }
 
     for (; i < argc; i++)
-        fstype0(argv[i], dry_run);
+        if (fstype0(argv[i], dry_run))
+            failed = 1;
 
-    return 0;
+    return failed;
 }
