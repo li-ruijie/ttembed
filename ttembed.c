@@ -47,6 +47,27 @@ int readbe16(FILE *f, uint16_t *out)
     return 0;
 }
 
+/* Sum length bytes from offset as big-endian 32-bit words, padding the
+ * last word with zeros as the OpenType checksum requires. */
+int sumbe32(FILE *f, uint32_t offset, uint32_t length, uint32_t *out)
+{
+    uint32_t sum = 0, word = 0, i;
+    int c;
+    if (fseek(f, (long)offset, SEEK_SET)) return -1;
+    for (i = 0; i < length; i++) {
+        if ((c = fgetc(f)) == EOF) return -1;
+        word = word << 8 | (uint32_t)c;
+        if ((i & 3) == 3) {
+            sum += word;
+            word = 0;
+        }
+    }
+    if (length & 3)
+        sum += word << (8 * (4 - (length & 3)));
+    *out = sum;
+    return 0;
+}
+
 /* Returns 0 on success and -1 after reporting an error. */
 int fstype0(char *filename, int dry_run)
 {
@@ -56,8 +77,9 @@ int fstype0(char *filename, int dry_run)
         char type[5];
         type[4]=0;
 
-        uint32_t ftype;
+        uint32_t ftype, size;
         uint16_t numTables;
+        long end;
         if (readbe32(inways, &ftype)) goto funk;
         if (ftype != 0x00010000 && ftype != 0x4f54544f) {
             fprintf(stderr, "%s: Not TTF/OTF\n", filename);
@@ -65,6 +87,9 @@ int fstype0(char *filename, int dry_run)
             return -1;
         }
         if (readbe16(inways, &numTables)) goto funk;
+        if (fseek(inways, 0, SEEK_END)) goto funk;
+        if ((end = ftell(inways)) < 0) goto funk;
+        size = (uint32_t)end;
         if (fseek(inways, 12, SEEK_SET)) goto funk;
         for (; numTables > 0; numTables--) {
             for (x=0;x<4;x++) {
@@ -74,11 +99,14 @@ int fstype0(char *filename, int dry_run)
             if (!strcmp(type,"OS/2")) {
                 uint32_t checksum, offset, length;
                 uint16_t oldfstype;
-                uint32_t sum=0;
+                uint32_t sum;
                 long loc = ftell(inways); /* location for checksum */
                 if (readbe32(inways, &checksum)) goto funk;
                 if (readbe32(inways, &offset)) goto funk;
                 if (readbe32(inways, &length)) goto funk;
+                /* Check the table lies inside the file before writing. */
+                if (length < 10 || offset > size || length > size - offset)
+                    goto funk;
                 if (fseek(inways, offset+8, SEEK_SET)) goto funk;
                 if (readbe16(inways, &oldfstype)) goto funk;
                 if (oldfstype != 0) {
@@ -86,12 +114,7 @@ int fstype0(char *filename, int dry_run)
                         if (fseek(inways, offset+8, SEEK_SET)) goto funk;
                         if (fputc(0,inways) == EOF) goto funk;
                         if (fputc(0,inways) == EOF) goto funk;
-                        if (fseek(inways, offset, SEEK_SET)) goto funk;
-                        for (x = (length+3) & ~3; x > 0; x -= 4) {
-                            uint32_t word;
-                            if (readbe32(inways, &word)) goto funk;
-                            sum += word;
-                        }
+                        if (sumbe32(inways, offset, length, &sum)) goto funk;
                         if (fseek(inways, loc, SEEK_SET)) goto funk;
                         if (fputc(0xff & (sum>>24), inways) == EOF) goto funk;
                         if (fputc(0xff & (sum>>16), inways) == EOF) goto funk;

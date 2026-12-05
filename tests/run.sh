@@ -84,6 +84,36 @@ err=$("$bin" "$f" 2>&1 >/dev/null); rc=$?
 check "not a font: error" "$err" "$f: Not TTF/OTF"
 check "not a font: exit status" "$rc" "1"
 
+# OS/2 as the last table, 94 bytes long with no padding after it. The checksum treats the missing
+# bytes as zeros, as the OpenType specification does.
+os2_at_end() { # $1 = file, $2 = OS/2 length byte in the directory
+    {
+        hex 4f 54 54 4f 00 02 00 20 00 01 00 00
+        hex 43 46 46 20 ff ff ff ff 00 00 00 2c 00 00 00 04
+        hex 4f 53 2f 32 01 08 00 00 00 00 00 30 00 00 00 "$2"
+        hex ff ff ff ff
+        zeros 8; hex 01 08; zeros 84
+    } > "$1"
+}
+f=unpadded.otf
+os2_at_end "$f" 5e
+err=$("$bin" "$f" 2>&1 >/dev/null); rc=$?
+check "unpadded: no error" "$err" ""
+check "unpadded: exit status" "$rc" "0"
+check "unpadded: fsType cleared" "$(bytes "$f" 56 2)" "0000"
+check "unpadded: OS/2 checksum" "$(bytes "$f" 32 4)" "00000000"
+check "unpadded: size unchanged" "$(wc -c < "$f" | tr -d ' ')" "142"
+
+# A directory that claims more OS/2 bytes than the file holds is rejected before anything is written.
+f=truncated.otf
+os2_at_end "$f" 60
+cp "$f" truncated.orig
+err=$("$bin" "$f" 2>&1 >/dev/null); rc=$?
+check "truncated: error" "$err" "$f: Malformed TTF"
+check "truncated: exit status" "$rc" "1"
+cmp -s "$f" truncated.orig
+check "truncated: file unchanged" "$?" "0"
+
 # A failure on one file fails the run without stopping the files after it.
 font_with_os2 later.otf 01 08 01 08 00 00
 "$bin" not-font.otf later.otf 2>/dev/null; rc=$?
