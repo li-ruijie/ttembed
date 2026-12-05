@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build dynamic binary
         run: rm -f ttembed && make
+      - name: Run tests
+        run: make check
       - name: Strip dynamic binary
         run: strip --strip-all ttembed
       - name: Create dynamic .deb package
@@ -109,6 +111,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build dynamic binary
         run: gcc -O2 -o ttembed-windows-x64.exe ttembed.c
+      - name: Run tests
+        shell: bash
+        run: bash tests/run.sh ./ttembed-windows-x64.exe
       - name: Strip dynamic binary
         run: strip --strip-all ttembed-windows-x64.exe
       - name: Build static binary
