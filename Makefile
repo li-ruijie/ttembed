@@ -4,7 +4,10 @@ PREFIX ?= /usr/local
 ttembed: ttembed.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
+check: ttembed
+	bash tests/run.sh ./ttembed
+
 clean:
 	rm -f ttembed
 
-.PHONY: clean
+.PHONY: check clean

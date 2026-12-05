@@ -101,7 +101,7 @@ void fstype0(char *filename, int dry_run)
                     }
                 }
                 fclose(inways);
-                break;
+                return;
             }
             for (x=12;x--;) if (EOF == getc(inways)) goto funk;
         }
