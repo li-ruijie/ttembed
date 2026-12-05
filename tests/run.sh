@@ -15,6 +15,21 @@ fail=0
 hex() { for b in "$@"; do printf "\\$(printf %03o "0x$b")"; done; }
 zeros() { head -c "$1" /dev/zero; }
 bytes() { od -An -tx1 -j "$2" -N "$3" "$1" | tr -d ' \n'; }
+# Whole-file checksum as a decimal, the sum of big-endian 32-bit words modulo 2^32 with the last word
+# padded with zeros. Decimal output avoids the 32-bit printf limit of mawk.
+filesum() {
+    od -An -tu1 -v "$1" | awk '
+        {
+            for (i = 1; i <= NF; i++) {
+                w = w * 256 + $i; n++
+                if (n % 4 == 0) { s = (s + w) % 4294967296; w = 0 }
+            }
+        }
+        END {
+            if (n % 4) { while (n % 4) { w *= 256; n++ } s = (s + w) % 4294967296 }
+            printf "%.0f", s
+        }'
+}
 
 # OTTO font with a CFF table whose directory record holds 0xFF bytes ahead of the OS/2 record.
 # Layout is the header (12), two records (32), CFF data at 44 (4), and OS/2 data at 48 (96).
@@ -113,6 +128,26 @@ check "truncated: error" "$err" "$f: Malformed TTF"
 check "truncated: exit status" "$rc" "1"
 cmp -s "$f" truncated.orig
 check "truncated: file unchanged" "$?" "0"
+
+# Font with a head table whose checkSumAdjustment is stale. After a change the whole file must sum to
+# 0xB1B0AFBA (2981146554), the value the OpenType specification requires.
+# Layout is the header (12), three records (48), CFF at 60 (4), OS/2 at 64 (96), head at 160 (54 + 2).
+f=head.otf
+{
+    hex 4f 54 54 4f 00 03 00 20 00 01 00 10
+    hex 43 46 46 20 ff ff ff ff 00 00 00 3c 00 00 00 04
+    hex 4f 53 2f 32 01 08 00 00 00 00 00 40 00 00 00 60
+    hex 68 65 61 64 00 00 00 00 00 00 00 a0 00 00 00 36
+    hex ff ff ff ff
+    zeros 8; hex 01 08; zeros 86
+    hex 00 01 00 00 00 01 00 00 12 34 56 78 5f 0f 3c f5; zeros 38; zeros 2
+} > "$f"
+err=$("$bin" "$f" 2>&1 >/dev/null); rc=$?
+check "head: no error" "$err" ""
+check "head: exit status" "$rc" "0"
+check "head: fsType cleared" "$(bytes "$f" 72 2)" "0000"
+check "head: whole-file checksum" "$(filesum "$f")" "2981146554"
+check "head: magic number intact" "$(bytes "$f" 172 4)" "5f0f3cf5"
 
 # A failure on one file fails the run without stopping the files after it.
 font_with_os2 later.otf 01 08 01 08 00 00

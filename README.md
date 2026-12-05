@@ -24,6 +24,7 @@ fstype=0004 /usr/share/fonts/tlomt-junction/junction.otf
 
 - Validates TTF/OTF format before modifying
 - Correctly recalculates OS/2 table checksum (32-bit word-wise sum)
+- Updates `checkSumAdjustment` in the `head` table, so the whole font checksum stays valid
 - `-n` dry-run option
 - Batch processing of multiple fonts
 

@@ -68,18 +68,30 @@ int sumbe32(FILE *f, uint32_t offset, uint32_t length, uint32_t *out)
     return 0;
 }
 
+/* Write v as a big-endian 32-bit word at offset. */
+int writebe32(FILE *f, long offset, uint32_t v)
+{
+    if (fseek(f, offset, SEEK_SET)) return -1;
+    if (fputc(0xff & (v>>24), f) == EOF) return -1;
+    if (fputc(0xff & (v>>16), f) == EOF) return -1;
+    if (fputc(0xff & (v>>8),  f) == EOF) return -1;
+    if (fputc(0xff & v,       f) == EOF) return -1;
+    return 0;
+}
+
 /* Returns 0 on success and -1 after reporting an error. */
 int fstype0(char *filename, int dry_run)
 {
     FILE *inways;
     if ((inways = fopen(filename, dry_run ? "rb" : "rb+"))) {
-        int x, c;
+        int x, c, havehead = 0;
         char type[5];
         type[4]=0;
 
-        uint32_t ftype, size;
-        uint16_t numTables;
-        long end;
+        uint32_t ftype, size, checksum, offset, length, sum;
+        uint32_t os2off = 0, os2len = 0, headoff = 0, headlen = 0;
+        uint16_t numTables, oldfstype;
+        long end, loc, os2loc = -1;
         if (readbe32(inways, &ftype)) goto funk;
         if (ftype != 0x00010000 && ftype != 0x4f54544f) {
             fprintf(stderr, "%s: Not TTF/OTF\n", filename);
@@ -91,46 +103,59 @@ int fstype0(char *filename, int dry_run)
         if ((end = ftell(inways)) < 0) goto funk;
         size = (uint32_t)end;
         if (fseek(inways, 12, SEEK_SET)) goto funk;
+        /* Read the whole directory, since head sorts after OS/2. */
         for (; numTables > 0; numTables--) {
             for (x=0;x<4;x++) {
                 if ((c = getc(inways)) == EOF) goto funk;
                 type[x] = c;
             }
+            loc = ftell(inways); /* location of the record's checksum */
+            if (readbe32(inways, &checksum)) goto funk;
+            if (readbe32(inways, &offset)) goto funk;
+            if (readbe32(inways, &length)) goto funk;
             if (!strcmp(type,"OS/2")) {
-                uint32_t checksum, offset, length;
-                uint16_t oldfstype;
-                uint32_t sum;
-                long loc = ftell(inways); /* location for checksum */
-                if (readbe32(inways, &checksum)) goto funk;
-                if (readbe32(inways, &offset)) goto funk;
-                if (readbe32(inways, &length)) goto funk;
-                /* Check the table lies inside the file before writing. */
-                if (length < 10 || offset > size || length > size - offset)
-                    goto funk;
-                if (fseek(inways, offset+8, SEEK_SET)) goto funk;
-                if (readbe16(inways, &oldfstype)) goto funk;
-                if (oldfstype != 0) {
-                    if (!dry_run) {
-                        if (fseek(inways, offset+8, SEEK_SET)) goto funk;
-                        if (fputc(0,inways) == EOF) goto funk;
-                        if (fputc(0,inways) == EOF) goto funk;
-                        if (sumbe32(inways, offset, length, &sum)) goto funk;
-                        if (fseek(inways, loc, SEEK_SET)) goto funk;
-                        if (fputc(0xff & (sum>>24), inways) == EOF) goto funk;
-                        if (fputc(0xff & (sum>>16), inways) == EOF) goto funk;
-                        if (fputc(0xff & (sum>>8),  inways) == EOF) goto funk;
-                        if (fputc(0xff & sum,       inways) == EOF) goto funk;
-                    } else {
-                        printf("fstype=%04x %s\n", oldfstype, filename);
-                    }
-                }
-                fclose(inways);
-                return 0;
+                os2loc = loc;
+                os2off = offset;
+                os2len = length;
+            } else if (!strcmp(type,"head")) {
+                havehead = 1;
+                headoff = offset;
+                headlen = length;
             }
-            for (x=12;x--;) if (EOF == getc(inways)) goto funk;
         }
-        fprintf(stderr, "%s: No OS/2 table\n", filename);
+        if (os2loc < 0) {
+            fprintf(stderr, "%s: No OS/2 table\n", filename);
+            fclose(inways);
+            return -1;
+        }
+        /* Check the tables lie inside the file before writing. */
+        if (os2len < 10 || os2off > size || os2len > size - os2off)
+            goto funk;
+        if (havehead && (headlen < 12 || headoff > size || headlen > size - headoff))
+            goto funk;
+        if (fseek(inways, os2off+8, SEEK_SET)) goto funk;
+        if (readbe16(inways, &oldfstype)) goto funk;
+        if (oldfstype != 0) {
+            if (!dry_run) {
+                if (fseek(inways, os2off+8, SEEK_SET)) goto funk;
+                if (fputc(0,inways) == EOF) goto funk;
+                if (fputc(0,inways) == EOF) goto funk;
+                if (sumbe32(inways, os2off, os2len, &sum)) goto funk;
+                if (writebe32(inways, os2loc, sum)) goto funk;
+                /* checkSumAdjustment makes the whole font sum to
+                 * 0xB1B0AFBA, counting itself as zero. */
+                if (havehead) {
+                    if (writebe32(inways, (long)headoff+8, 0)) goto funk;
+                    if (sumbe32(inways, 0, size, &sum)) goto funk;
+                    if (writebe32(inways, (long)headoff+8, 0xB1B0AFBA - sum))
+                        goto funk;
+                }
+            } else {
+                printf("fstype=%04x %s\n", oldfstype, filename);
+            }
+        }
         fclose(inways);
+        return 0;
     } else {
         perror(filename);
     }

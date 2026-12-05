@@ -8,7 +8,8 @@ ttembed \- remove embedding restrictions from TrueType/OpenType fonts
 .B ttembed
 removes font embedding restrictions by setting the
 .B fsType
-field of the OS/2 table to zero and recalculating the table checksum.
+field of the OS/2 table to zero, recalculating the table checksum,
+and updating the font checksum adjustment in the head table.
 .PP
 TrueType and OpenType fonts contain an
 .B fsType
